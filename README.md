@@ -18,7 +18,7 @@
 
 ## 🤖 Agent & integration context
 
-For assistants working in **private repos** or without chat history: **`docs/AGENT_BRAIN.md`** (master context + specs + pitfalls) and **`docs/WORDPRESS_PLUGIN_AGENT_BRIEF.md`** (WordPress / Study Guide Quick Teaser integration).
+For assistants working in **private repos** or without chat history: **`docs/AGENT_BRAIN.md`** (master context + specs + pitfalls), **`docs/WORDPRESS_PLUGIN_AGENT_BRIEF.md`** (WordPress / Study Guide Quick Teaser), and **`docs/NEEDLE.md`** (optional **Cactus Needle** post-STT structured extraction — not TTS, not a replacement for this STT API).
 
 ---
 
