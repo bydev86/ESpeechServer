@@ -33,6 +33,7 @@ Use this to avoid “re-discovering” decisions:
 7. **Dockerfile** path for Render when **no buildpack UI**: installs **ffmpeg**, **Node 22**, Python deps; sets **`YTDLP_JS_RUNTIMES=node`**.
 8. **`GET /`** health JSON (avoids bare `/` 404 on probes).
 9. **Docs:** WordPress agent brief, this brain file.
+10. **Needle (Cactus) exploration (2026-08-18):** not STT/TTS — tiny **tool-calling / structured extraction** model after transcripts exist. See `docs/NEEDLE.md`. **Not** in production `app.py` yet.
 
 ---
 
@@ -130,7 +131,20 @@ Client
 
 - **Product page (context):** `https://theliberationlab.com/study-guide-quick-teaser/`
 - **Integration spec:** `docs/WORDPRESS_PLUGIN_AGENT_BRIEF.md`
-- **Strategy:** URL convenience (`/transcribeUrl`) + **mandatory fallback** to `/uploadAudio` from browser; **localStorage** cache by `youtube_video_id`.
+- **Strategy:** URL convenience (`/transcribeUrl`) + **mandatory fallback** to `/uploadAudio` from browser; **localStorage** cache by `youtube_video_id` (prefer **IndexedDB** for full transcript bodies).
+
+### 8.1 Dual deploy (same `app.py`)
+
+| Profile | Typical use | Endpoints the client should call |
+|---------|-------------|----------------------------------|
+| **Nori / ESpeech** | Live speech | **`POST /uploadAudio` only** |
+| **YesSpeech / Liberation Lab** | Video URL + file | **`/transcribeUrl`** then **`/uploadAudio`** on 422/failure |
+
+Do not fork the repo for the two products; use **env + which UI buttons exist**.
+
+### 8.2 Needle (post-STT, optional)
+
+Needle ([cactus-compute/needle](https://github.com/cactus-compute/needle)) is a **~14MB / ~28MB RAM** model for **JSON tool calls and schema extraction**, **not** speech. Pipeline: **STT (this service) → Needle → structured study/intents**. Full exploration, schemas, and “do not add to default requirements yet”: **`docs/NEEDLE.md`**.
 
 ---
 
@@ -150,6 +164,11 @@ Client
 *Instructions for future agents/humans: append a new dated block below when behavior, URLs, or product decisions change. Keep entries short.*
 
 ```
+### 2026-08-18 — agent (Cursor)
+- Change: Documented Cactus **Needle 2** as optional post-STT structured extraction / tool-calling (not TTS, not a Google SR replacement). Added `docs/NEEDLE.md`. Dual-deploy reminder (Nori vs Lab) in §8.
+- Verified: Needle README/API (`extract`, `Needle.run`, confidence gating, ~28MB RAM). No production wiring.
+- Open issues: Measure Render RAM if `ENABLE_NEEDLE` is ever added; do not load Needle on the same request as yt-dlp+ffmpeg.
+
 ### YYYY-MM-DD — <author / agent id>
 - Change:
 - Verified:
@@ -169,6 +188,7 @@ Client
 | `.dockerignore` | Docker build scope |
 | `package.json` | Engine hint for Node tooling (minimal) |
 | `docs/WORDPRESS_PLUGIN_AGENT_BRIEF.md` | WordPress integration contract |
+| `docs/NEEDLE.md` | Cactus Needle exploration (post-STT extract / tools) |
 | `docs/AGENT_BRAIN.md` | **This file** |
 
 ---
