@@ -66,7 +66,8 @@ Client
 
 - **Raw:** `Content-Type` must match bytes (`audio/wav`, `audio/webm`, `video/mp4`, …). Use `@file` in curl for file bytes.
 - **Multipart:** fields `audio`, `file`, `recording`, `upload` (first non-empty wins).
-- **200:** `{ "transcription": "<string>" }`
+- **200:** `{ "transcription": "<string>" }`. When no speech was understood, `transcription` is `""` and the body also has `"status": "no_speech"` (never a sentence such as "could not understand audio").
+- **502:** `{ "error": "recognizer_unavailable", "detail": "..." }` when Google's recogniser could not be reached. Retry later; do not treat it as text.
 - **Errors:** JSON with `error` / `detail` where applicable.
 - **413** may come from **Render edge** (payload too large) — not fixable only in Flask.
 
