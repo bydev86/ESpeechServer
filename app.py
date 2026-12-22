@@ -488,7 +488,19 @@ def _yt_dlp_download_best_audio(url: str) -> tuple[str, str]:
                 pass
 
 
+class RecognizerUnavailable(Exception):
+    """Google's recogniser could not be reached or refused the request.
+
+    This is a server-side failure, not something the speaker said, so it must never
+    be returned as transcription text.
+    """
+
+
 def _recognize_google_safe(recognizer, audio_data):
+    """Return the recognised text, or "" when no speech was understood.
+
+    Raises RecognizerUnavailable when the recogniser itself failed.
+    """
     try:
         text = recognizer.recognize_google(audio_data)
         print(f"Transcription chunk: {text[:120]!r}...")
@@ -496,12 +508,15 @@ def _recognize_google_safe(recognizer, audio_data):
     except sr.UnknownValueError:
         return ""
     except sr.RequestError as e:
-        return f"[Google SR error: {e}]"
+        raise RecognizerUnavailable(str(e)) from e
 
 
 def speech_to_text(wav_path):
     """
     Google SpeechRecognition has practical limits on clip length; long WAVs are chunked.
+
+    Returns "" when no speech was understood (callers add status "no_speech").
+    Raises RecognizerUnavailable when Google could not be reached.
     """
     recognizer = sr.Recognizer()
     chunk_ms = int(os.environ.get("SR_CHUNK_MS", "45000"))
@@ -514,8 +529,7 @@ def speech_to_text(wav_path):
     if total_ms <= max_single_ms:
         with sr.AudioFile(wav_path) as source:
             audio_data = recognizer.record(source)
-        text = _recognize_google_safe(recognizer, audio_data)
-        return text or "Google Speech Recognition could not understand audio"
+        return _recognize_google_safe(recognizer, audio_data)
 
     parts = []
     for start in range(0, total_ms, chunk_ms):
@@ -537,8 +551,7 @@ def speech_to_text(wav_path):
         if chunk_sleep > 0:
             time.sleep(chunk_sleep)
 
-    joined = " ".join(parts).strip()
-    return joined or "Google Speech Recognition could not understand audio"
+    return " ".join(parts).strip()
 
 
 @app.route("/transcribeUrl", methods=["OPTIONS"])
@@ -610,12 +623,16 @@ def transcribe_url():
             "transcription": transcription,
             "source": "youtube_audio_stt",
         }
+        if not transcription:
+            out["status"] = "no_speech"
         if video_id:
             out["youtube_video_id"] = video_id
             err = cap_meta.get("caption_error") if cap_meta else None
             if err:
                 out["caption_fallback_reason"] = err
         return jsonify(out), 200
+    except RecognizerUnavailable as e:
+        return jsonify({"error": "recognizer_unavailable", "detail": str(e)}), 502
     except Exception as e:
         err = {
             "error": "transcription_failed",
@@ -666,7 +683,12 @@ def upload_audio():
         wav_path = _export_wav_for_google_(in_path, pydub_format=pfmt)
         tmp_paths.append(wav_path)
         transcription = speech_to_text(wav_path)
-        return jsonify({"transcription": transcription}), 200
+        out = {"transcription": transcription}
+        if not transcription:
+            out["status"] = "no_speech"
+        return jsonify(out), 200
+    except RecognizerUnavailable as e:
+        return jsonify({"error": "recognizer_unavailable", "detail": str(e)}), 502
     except Exception as e:
         err = {
             "error": "transcription_failed",
